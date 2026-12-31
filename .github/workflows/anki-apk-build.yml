@@ -227,6 +227,20 @@ jobs:
             if [[ -f test-logs.zip ]]; then
               echo "Test logs: test-logs.zip"
             fi
+            if [[ -f build/test-logs/unit.log ]]; then
+              echo "Unit tests:"
+              grep -E 'Results:|FAIL|ERROR:' build/test-logs/unit.log || true
+            fi
+            if [[ -f build/test-logs/gameplay.log ]]; then
+              echo "Gameplay/world tests:"
+              grep -E 'Gameplay smoke:|SMOKE FAIL|ERROR:' build/test-logs/gameplay.log || true
+            fi
+            if [[ -f build/test-logs/startup.log ]]; then
+              echo "Headless startup:"
+              cat build/test-logs/startup.log
+            fi
+            echo "Static/configuration checks:"
+            cat build/test-logs/analyzer.log build/test-logs/source.log build/test-logs/android-config.log
             echo "Archive, package ID, SDK 24/36, arm64-v8a and debug signature checks passed."
             echo "Release signing: not configured; release APK/AAB not attempted."
           } > build/android/build-report.txt
@@ -293,14 +307,17 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          patterns = ("error", "failed", "exception", "caused by", "exit code", "warning")
+          error_patterns = ("SCRIPT ERROR", "ERROR:", "Failed loading", "Parse Error", "Missing resource", "Leaked instance:", "ObjectDB instances were leaked")
+          warning_patterns = ("WARNING:", "warning:")
           def esc(value):
               return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
           for log in Path("build").rglob("*.log"):
               print("::notice title=Android log size::" + esc(f"{log}: {log.stat().st_size} bytes"))
               for line in log.read_text(errors="replace").splitlines():
-                  if any(pattern in line.lower() for pattern in patterns):
+                  if any(pattern in line for pattern in error_patterns):
                       print("::error title=Android build diagnostics::" + esc(line[:1200]))
+                  elif any(pattern in line for pattern in warning_patterns):
+                      print("::warning title=Android build diagnostics::" + esc(line[:1200]))
           PY
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
