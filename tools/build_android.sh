@@ -23,8 +23,8 @@ fi
 # not generate credentials, write passwords, or source a credentials file.
 if [[ -z "${GODOT_ANDROID_KEYSTORE_DEBUG_PATH:-}" || \
       -z "${GODOT_ANDROID_KEYSTORE_DEBUG_USER:-}" || \
-      -z "${GODOT_ANDROID_KEYSTORE_DEBUG_PASS:-}" ]]; then
-    echo "Debug signing requires an existing local keystore and all three GODOT_ANDROID_KEYSTORE_DEBUG_PATH, GODOT_ANDROID_KEYSTORE_DEBUG_USER, and GODOT_ANDROID_KEYSTORE_DEBUG_PASS values." >&2
+      -z "${GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD:-}" ]]; then
+    echo "Debug signing requires an existing local keystore and all three GODOT_ANDROID_KEYSTORE_DEBUG_PATH, GODOT_ANDROID_KEYSTORE_DEBUG_USER, and GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD values." >&2
     echo "Configure them in your local environment or in Godot Editor Settings; never commit them." >&2
     exit 2
 fi
@@ -32,7 +32,7 @@ fi
 "$GODOT_BIN" --headless --path "$ROOT" --editor --quit >"$LOG" 2>&1
 GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
 GODOT_ANDROID_KEYSTORE_DEBUG_USER="$GODOT_ANDROID_KEYSTORE_DEBUG_USER" \
-GODOT_ANDROID_KEYSTORE_DEBUG_PASS="$GODOT_ANDROID_KEYSTORE_DEBUG_PASS" \
+GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" \
     "$GODOT_BIN" --headless --path "$ROOT" \
     --export-debug "Android Debug" "$APK" >>"$LOG" 2>&1
 

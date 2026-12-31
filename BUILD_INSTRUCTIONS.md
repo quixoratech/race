@@ -62,7 +62,7 @@ godot --headless --path . --export-debug "Android Debug" \
   > build/android/build.log 2>&1
 ```
 
-The helper can be used with `GODOT_BIN=/path/to/godot` and the three existing local `GODOT_ANDROID_KEYSTORE_DEBUG_PATH`, `GODOT_ANDROID_KEYSTORE_DEBUG_USER`, and `GODOT_ANDROID_KEYSTORE_DEBUG_PASS` environment values. It deliberately does **not** generate credentials or write passwords to disk. The helper has been shell-syntax-checked only, not engine-export validated here. Inspect the log and confirm that the APK exists before installing it.
+The helper can be used with `GODOT_BIN=/path/to/godot` and the three existing local `GODOT_ANDROID_KEYSTORE_DEBUG_PATH`, `GODOT_ANDROID_KEYSTORE_DEBUG_USER`, and `GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD` environment values. It deliberately does **not** generate credentials or write passwords to disk. The helper has been shell-syntax-checked only, not engine-export validated here. Inspect the log and confirm that the APK exists before installing it.
 
 Verify the artifact with available Android tools, for example:
 
