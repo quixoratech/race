@@ -214,14 +214,20 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import base64
           patterns = ("error", "failed", "exception", "caused by", "exit code", "warning")
           def esc(value):
               return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
           for log in Path("build").rglob("*.log"):
               print("::error title=Android log size::" + esc(f"{log}: {log.stat().st_size} bytes"))
+              if log.name == "export.log":
+                  encoded = base64.b64encode(log.read_bytes()).decode("ascii")
+                  for offset in range(0, len(encoded), 700):
+                      print("::error title=Export log base64::" + encoded[offset:offset + 700])
+                  continue
               lines = log.read_text(errors="replace").splitlines()
               for line in lines:
-                  if log.name == "export.log" or any(pattern in line.lower() for pattern in patterns):
+                  if any(pattern in line.lower() for pattern in patterns):
                       print("::error title=Android build diagnostics::" + esc(line[:1200]))
           PY
       - name: Upload debug APK
