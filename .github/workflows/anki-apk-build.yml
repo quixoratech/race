@@ -211,8 +211,9 @@ jobs:
           def esc(value):
               return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
           for log in Path("build").rglob("*.log"):
-              for line in log.read_text(errors="replace").splitlines():
-                  if any(pattern in line.lower() for pattern in patterns):
+              lines = log.read_text(errors="replace").splitlines()
+              for line in lines:
+                  if log.name == "export.log" or any(pattern in line.lower() for pattern in patterns):
                       print("::error title=Android build diagnostics::" + esc(line[:1200]))
           PY
       - name: Upload debug APK
