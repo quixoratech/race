@@ -99,12 +99,25 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: |
-            platform-tools
-            build-tools;36.0.0
-            platforms;android-36
+        run: |
+          set -euo pipefail
+          mkdir -p build/android
+          exec > >(tee build/android/sdk-setup.log) 2>&1
+          SDK_ROOT="$HOME/.android/sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          curl -L --fail --retry 3 -o "$RUNNER_TEMP/android-commandline-tools.zip" \
+            "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip"
+          unzip -q "$RUNNER_TEMP/android-commandline-tools.zip" -d "$RUNNER_TEMP/android-commandline-tools"
+          mv "$RUNNER_TEMP/android-commandline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
+          sdkmanager --version
+          sdkmanager --licenses < <(yes)
+          sdkmanager "platform-tools" "build-tools;36.0.0" "platforms;android-36"
+          {
+            echo "ANDROID_HOME=$SDK_ROOT"
+            echo "ANDROID_SDK_ROOT=$SDK_ROOT"
+            echo "PATH=$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
+          } >> "$GITHUB_ENV"
       - name: Install matching Godot editor and Android templates
         run: |
           set -euo pipefail
@@ -161,6 +174,7 @@ jobs:
           set -euo pipefail
           "$GODOT" --headless --path . --export-debug "Android Debug" app-debug.apk > build/android/export.log 2>&1
           cat build/android/export.log
+          python3 tools/check_godot_log.py build/android/export.log
           test -s app-debug.apk
       - name: Validate APK archive, manifest, ABI and signature
         run: |
@@ -188,6 +202,19 @@ jobs:
             echo "Archive, package ID, SDK 24/36, arm64-v8a and debug signature checks passed."
             echo "Release signing: not configured; release APK/AAB not attempted."
           } > build/android/build-report.txt
+      - name: Publish Android diagnostics as check annotations
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          patterns = ("error", "failed", "exception", "caused by", "exit code", "warning")
+          def esc(value):
+              return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          for log in Path("build").rglob("*.log"):
+              for line in log.read_text(errors="replace").splitlines():
+                  if any(pattern in line.lower() for pattern in patterns):
+                      print("::error title=Android build diagnostics::" + esc(line[:1200]))
+          PY
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
