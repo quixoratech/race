@@ -55,7 +55,7 @@ func _make_building(point: Vector3, index: int) -> void:
 			var x := (float(column) - (columns - 1) * 0.5) * (width / columns)
 			_box(root, Vector3(1.25, 1.45, 0.12), materials["window"], Vector3(x, y, -depth * 0.5 - 0.07))
 			_box(root, Vector3(1.25, 1.45, 0.12), materials["window"], Vector3(x, y, depth * 0.5 + 0.07))
-		if index % 3 == 0 and floor > 0:
+		if index % 3 == 0 and floor_index > 0:
 			_box(root, Vector3(width * 0.72, 0.18, 1.1), materials["trim"], Vector3(0, y - 0.9, -depth * 0.5 - 0.55))
 			for rail in 5:
 				_box(root, Vector3(0.08, 0.75, 0.08), materials["trim"], Vector3((float(rail) - 2.0) * width * 0.15, y - 0.45, -depth * 0.5 - 1.0))
