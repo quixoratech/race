@@ -1,65 +1,58 @@
 # Test report
 
-Date: 2026-12-30 (UTC)
+Status date: 2026-12-30 (UTC)
+Canonical evidence: [GitHub Actions workflow](https://github.com/quixoratech/race/actions/workflows/anki-apk-build.yml) and the [published build report](https://github.com/quixoratech/race/releases/download/android-debug-artifacts/build-report.txt).
 
-## Environment
+## Verified automated results
+
+The latest cloud workflow runs both jobs successfully: **Static and gameplay regression** followed by **Real Android debug APK**. The published build report contains the exact run ID, source commit, artifact hashes, and summaries.
 
 | Check | Actual result |
 | --- | --- |
-| OS / architecture | Linux x86_64, bash |
-| CPU / memory / disk | 2 CPUs; approximately 3.8 GiB RAM; approximately 20 GiB free disk |
-| Node / npm / npx | v22.22.3 / 10.9.8 / 10.9.8 |
-| Godot test binary | `/tmp/race-tools/godot-source/godot-4.8-stable/bin/godot.linuxbsd.template_release.x86_64` (`4.8.stable.custom_build`) |
-| Android SDK / JDK / Gradle / ADB / AAPT | Not installed |
-| Emulator / physical device | None available |
+| GDScript analyzer | **PASS — 27 files, errors=0, warnings=0, other=0** |
+| Resource/source check | **PASS — 69 resource references, 6 WAV files, required files present** |
+| Android configuration | **PASS — package, landscape, arm64-v8a, Godot 4.8 SDK defaults 24/36, ETC2/ASTC, offline permissions, WAV inclusion, empty credentials** |
+| Godot unit suite | **PASS — 51 passed, 0 failed** |
+| Gameplay/world smoke suite | **PASS — 43 checks, 0 failures** |
+| Main-scene headless startup | **PASS — exit code 0**, no reported script/resource errors |
+| Godot import/log validation | **PASS** in the test and APK jobs |
 
-## Final automated results
+The smoke suite covers cold launch, race assembly, acceleration, steering, handbrake input, drift detection/scoring, grip recovery, floor-contact collision handling, restart, pause/resume, results, garage selection, settings persistence, audio settings, and the alternate touch layout.
 
-All commands below were run from `/home/user/race` unless noted otherwise.
+## Android debug artifact
 
-| Check | Exact result |
+| Check | Actual result |
 | --- | --- |
-| GDScript analyzer (`node /tmp/race-tools/analyze.mjs`) | **PASS — 21 files, errors=0, warnings/other=0** |
-| Resource/source check (`python3 tests/source_check.py`) | **PASS — 59 resource references, 5 WAV files, required files present** |
-| Android configuration (`python3 tests/android_config_check.py`) | **PASS — package, landscape, arm64, SDK 24/36, offline permissions, WAVs, empty credentials** |
-| Godot unit suite | **PASS — Results: 50 passed, 0 failed** |
-| Gameplay smoke suite | **PASS — Gameplay smoke: 26 checks, 0 failures** |
-| Main-scene headless startup (`--quit-after 30`) | **Exit code 0**, no reported script/resource errors |
-| Final Godot test stderr | Empty; no ObjectDB leak warning in the final smoke run |
+| Engine / templates | Godot **4.8-stable** official editor and matching Android export templates |
+| Output | `app-debug.apk` |
+| Package | `com.overdrive.driftdistrict` |
+| SDK / ABI | minimum SDK **24**, target SDK **36**, **arm64-v8a** |
+| Archive integrity | **PASS** with `unzip -t` |
+| Manifest validation | **PASS** with Android `aapt` |
+| Debug signature | **PASS** with Android `apksigner verify` |
+| Published retrieval | **PASS** — CI downloaded the release asset, compared it byte-for-byte with the export, and repeated archive/manifest/signature checks |
+| Exact size and SHA-256 | See the current [build report](https://github.com/quixoratech/race/releases/download/android-debug-artifacts/build-report.txt) |
 
-### Reproduce the Godot suites
+Download links:
 
-```bash
-GODOT=/tmp/race-tools/godot-source/godot-4.8-stable/bin/godot.linuxbsd.template_release.x86_64
-"$GODOT" --headless --path /home/user/race --script res://tests/test_runner.gd
-"$GODOT" --headless --path /home/user/race --script res://tests/gameplay_smoke.gd
-"$GODOT" --headless --path /home/user/race --quit-after 30
-```
+- [app-debug.apk](https://github.com/quixoratech/race/releases/download/android-debug-artifacts/app-debug.apk)
+- [source.zip](https://github.com/quixoratech/race/releases/download/android-debug-artifacts/source.zip)
+- [test-logs.zip](https://github.com/quixoratech/race/releases/download/android-debug-artifacts/test-logs.zip)
+- [build-report.txt](https://github.com/quixoratech/race/releases/download/android-debug-artifacts/build-report.txt)
 
-The smoke suite covers cold launch, race assembly, acceleration, steering, handbrake input, sustained drift detection/scoring, grip recovery, floor-contact collision handling, restart, pause/resume, results, garage selection, settings persistence, audio settings, and the alternate touch layout.
+## Not tested / not claimed
 
-## Source checks that do not require Godot
+- Rendered visual appearance, camera composition, water/shoreline appearance, vehicle materials, and effects quality.
+- FPS, memory, thermal behavior, and real-device performance; no unmeasured FPS claim is made.
+- Physical touch input, safe-area behavior, audio output, installation, and launch on an Android device or emulator.
+- Release APK/AAB production and release signing. No release-signing credentials are configured; neither release output was attempted.
 
-- Native `@gdscript-analyzer/core` **0.6.1**: 21 GDScript files analyzed, 0 errors, 0 warnings/other. This is static analysis, not a substitute for Godot runtime validation.
-- Python resource scan: 59 references checked, 5 WAV headers validated, required files present.
-- Python Android preset/project check: package, landscape, arm64-v8a, SDK 24/36, offline permissions, raw WAV inclusion, and empty credential fields pass.
+Static analysis and headless tests do not constitute visual or device validation.
 
-## Build attempts and blockers
+## Reproduce
 
-| Attempt | Result |
-| --- | --- |
-| Official Godot binary download | Blocked after redirect to an unavailable asset host |
-| apt dependency installation | Blocked; Debian repositories unreachable |
-| Android SDK download | Blocked; external Android host unreachable |
-| Lightweight template engine build | Completed; produced the headless test binary listed above |
-| Standard-editor build with reduced modules and `-j1` | **Failed — memory-killed** while compiling `editor/translations/doc_translations.gen.cpp`: `g++: fatal error: Killed signal terminated program cc1plus` |
-| Android export using template-only binary | **Not a valid export attempt**; the binary lacks the editor exporter and kept running the main scene until terminated |
-| Android debug export | **Not completed — no APK produced** |
-| APK signature / installation / device launch | **Not run — no APK and no device** |
-| Rendered gameplay / FPS / memory / thermal measurement | **Not measured** |
+Run `.github/workflows/anki-apk-build.yml` on the current branch, or use the local instructions in `BUILD_INSTRUCTIONS.md`. The workflow runs tests before export and fails if the APK, published download, or validation steps fail.
 
-The missing standard editor and matching export templates, Android SDK, JDK, and local debug-signing setup are the external prerequisites. The editor compilation additionally encountered the sandbox memory limit. Do not interpret the static Android configuration pass as a successful Android build.
+## Historical local attempts
 
-## Required disclosure
-
-No rendered gameplay, FPS, device compatibility, successful APK build, or physical-device gameplay acceptance is claimed. Any later successful check should be appended with its exact command, output, environment, and artifact checksum.
+Earlier local editor/template builds were stopped or memory-killed, and the sandbox could not retrieve GitHub artifact redirects. Those attempts produced no usable local APK. They are superseded by the successful GitHub Actions debug export and published-download verification above; they are not presented as current build blockers.
