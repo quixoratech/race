@@ -1,0 +1,9 @@
+[gd_resource type="AudioBusLayout" format=3]
+
+[resource]
+bus/0/name = &"Master"
+bus/0/solo = false
+bus/0/mute = false
+bus/1/name = &"Engine"
+bus/2/name = &"Effects"
+bus/3/name = &"UI"

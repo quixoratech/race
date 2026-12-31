@@ -1,0 +1,192 @@
+name: Nitro improvement tests and Android APK
+
+on:
+  push:
+    branches:
+      - arena/cf15e001-race
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+env:
+  GODOT_VERSION: 4.8-stable
+  GODOT_ASSET_VERSION: 4.8-stable
+
+jobs:
+  test:
+    name: Static and gameplay regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.8 editor
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot"
+          curl -L --fail --retry 3 -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_ASSET_VERSION}/Godot_v${GODOT_ASSET_VERSION}_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          GODOT="$RUNNER_TEMP/godot/Godot_v${GODOT_ASSET_VERSION}_linux.x86_64"
+          chmod +x "$GODOT"
+          "$GODOT" --version
+          echo "GODOT=$GODOT" >> "$GITHUB_ENV"
+      - name: Install static analyzer
+        run: |
+          npm install --prefix "$RUNNER_TEMP/analyzer" @gdscript-analyzer/core@0.6.1 --no-audit --no-fund
+      - name: Run source and analyzer checks
+        run: |
+          set -euo pipefail
+          mkdir -p build/logs
+          python3 tests/source_check.py | tee build/logs/source.log
+          python3 tests/android_config_check.py | tee build/logs/android-config.log
+          GDSCRIPT_ANALYZER_PATH="$RUNNER_TEMP/analyzer/node_modules/@gdscript-analyzer/core" \
+            node tools/analyze_gdscript.mjs | tee build/logs/analyzer.log
+      - name: Import project assets
+        run: |
+          set -euo pipefail
+          mkdir -p build/logs
+          "$GODOT" --headless --path . --import > build/logs/import.log 2>&1
+          python3 tools/check_godot_log.py build/logs/import.log
+      - name: Run Godot unit tests
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path . --script res://tests/test_runner.gd > build/logs/unit.log 2>&1
+          cat build/logs/unit.log
+          python3 tools/check_godot_log.py build/logs/unit.log
+      - name: Run Godot gameplay and world tests
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path . --script res://tests/gameplay_smoke.gd > build/logs/gameplay.log 2>&1
+          cat build/logs/gameplay.log
+          python3 tools/check_godot_log.py build/logs/gameplay.log
+      - name: Run headless startup smoke
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path . --quit-after 30 > build/logs/startup.log 2>&1
+          cat build/logs/startup.log
+          python3 tools/check_godot_log.py build/logs/startup.log
+      - name: Retain test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nitro-test-logs
+          path: build/logs/
+          if-no-files-found: warn
+
+  apk:
+    name: Real Android debug APK
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: |
+            platform-tools
+            build-tools;36.0.0
+            platforms;android-36
+      - name: Install matching Godot editor and Android templates
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot" "$RUNNER_TEMP/godot-templates"
+          curl -L --fail --retry 3 -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_ASSET_VERSION}/Godot_v${GODOT_ASSET_VERSION}_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          GODOT="$RUNNER_TEMP/godot/Godot_v${GODOT_ASSET_VERSION}_linux.x86_64"
+          chmod +x "$GODOT"
+          "$GODOT" --version
+          echo "GODOT=$GODOT" >> "$GITHUB_ENV"
+          curl -L --fail --retry 3 -o "$RUNNER_TEMP/godot-templates.tpz" \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_ASSET_VERSION}/Godot_v${GODOT_ASSET_VERSION}_export_templates.tpz"
+          unzip -q "$RUNNER_TEMP/godot-templates.tpz" -d "$RUNNER_TEMP/godot-templates"
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$TEMPLATE_DIR"
+          find "$RUNNER_TEMP/godot-templates" -type f -name 'android*' -exec cp {} "$TEMPLATE_DIR/" \;
+          ls -lh "$TEMPLATE_DIR"
+      - name: Configure Android and Java paths
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$HOME/.android/sdk}"
+          JAVA_BIN="$(readlink -f "$(command -v java)")"
+          JAVA_HOME="$(dirname "$(dirname "$JAVA_BIN")")"
+          {
+            echo "ANDROID_HOME=$SDK_ROOT"
+            echo "ANDROID_SDK_ROOT=$SDK_ROOT"
+            echo "JAVA_HOME=$JAVA_HOME"
+            echo "PATH=$SDK_ROOT/platform-tools:$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/cmdline-tools/16.0/bin:$PATH"
+          } >> "$GITHUB_ENV"
+      - name: Validate Android configuration and import
+        run: |
+          set -euo pipefail
+          mkdir -p build/android build/logs
+          python3 tests/android_config_check.py | tee build/android/config.log
+          "$GODOT" --headless --path . --import > build/android/import.log 2>&1
+          python3 tools/check_godot_log.py build/android/import.log
+      - name: Create CI-only debug signing identity
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/signing"
+          # This is a disposable Android debug identity, never a release credential.
+          # The standard debug password is public and is not a secret.
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/signing/debug.keystore" \
+            -storetype PKCS12 -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/signing/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASS=android" >> "$GITHUB_ENV"
+      - name: Export app-debug.apk
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path . --export-debug "Android Debug" app-debug.apk > build/android/export.log 2>&1
+          cat build/android/export.log
+          test -s app-debug.apk
+      - name: Validate APK archive, manifest, ABI and signature
+        run: |
+          set -euo pipefail
+          unzip -t app-debug.apk > build/android/archive-test.log
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          "$AAPT" dump badging app-debug.apk > build/android/manifest.log
+          grep -F "package: name='com.overdrive.driftdistrict'" build/android/manifest.log
+          grep -E "sdkVersion:'24'|targetSdkVersion:'36'" build/android/manifest.log
+          grep -F "native-code: 'arm64-v8a'" build/android/manifest.log
+          "$APKSIGNER" verify --verbose --print-certs app-debug.apk > build/android/signature.log
+          grep -F "Verifies" build/android/signature.log
+          sha256sum app-debug.apk | tee build/android/sha256.txt
+          stat -c 'APK bytes: %s' app-debug.apk | tee build/android/size.txt
+      - name: Package source ZIP and build report
+        run: |
+          set -euo pipefail
+          git archive --format=zip --prefix=overdrive/ HEAD -o source.zip
+          {
+            echo "Godot: 4.8-stable"
+            echo "APK: app-debug.apk"
+            cat build/android/size.txt build/android/sha256.txt
+            echo "Archive, package ID, SDK 24/36, arm64-v8a and debug signature checks passed."
+            echo "Release signing: not configured; release APK/AAB not attempted."
+          } > build/android/build-report.txt
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app-debug.apk
+          if-no-files-found: error
+      - name: Upload source, logs and build report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nitro-build-report
+          path: |
+            source.zip
+            build/android/
+            build/logs/
+          if-no-files-found: warn

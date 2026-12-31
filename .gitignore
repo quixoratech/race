@@ -1,0 +1,17 @@
+.godot/
+.build/
+build/
+.tools/
+node_modules/
+.android/
+*.log
+*.tmp
+*.apk
+*.aab
+*.zip
+*.keystore
+*.jks
+*.p12
+.debug-environment
+.DS_Store
+source.zip
