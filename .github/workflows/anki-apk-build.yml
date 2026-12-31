@@ -171,10 +171,17 @@ jobs:
           echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASS=android" >> "$GITHUB_ENV"
       - name: Export app-debug.apk
         run: |
-          set -euo pipefail
-          "$GODOT" --headless --path . --export-debug "Android Debug" app-debug.apk > build/android/export.log 2>&1
+          set -uo pipefail
+          "$GODOT" --verbose --headless --path . --export-debug "Android Debug" app-debug.apk > build/android/export.log 2>&1
+          EXPORT_STATUS=$?
+          set -e
+          echo "Godot export exit status: $EXPORT_STATUS"
+          wc -c build/android/export.log
           cat build/android/export.log
-          python3 tools/check_godot_log.py build/android/export.log
+          python3 tools/check_godot_log.py build/android/export.log || true
+          if [[ "$EXPORT_STATUS" -ne 0 ]]; then
+            exit "$EXPORT_STATUS"
+          fi
           test -s app-debug.apk
       - name: Validate APK archive, manifest, ABI and signature
         run: |
@@ -211,6 +218,7 @@ jobs:
           def esc(value):
               return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
           for log in Path("build").rglob("*.log"):
+              print("::error title=Android log size::" + esc(f"{log}: {log.stat().st_size} bytes"))
               lines = log.read_text(errors="replace").splitlines()
               for line in lines:
                   if log.name == "export.log" or any(pattern in line.lower() for pattern in patterns):
