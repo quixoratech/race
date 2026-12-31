@@ -22,8 +22,11 @@ else:
     options = parser["preset.0.options"]
     expected = {
         "package/unique_name": "com.overdrive.driftdistrict",
-        "gradle_build/min_sdk": "24",
-        "gradle_build/target_sdk": "36",
+        # Godot 4.8-stable Android SDK defaults are min 24 / target 36.
+        # Empty overrides are valid only with the standard APK template export.
+        "gradle_build/use_gradle_build": "false",
+        "gradle_build/min_sdk": "",
+        "gradle_build/target_sdk": "",
         "architectures/arm64-v8a": "true",
         "architectures/armeabi-v7a": "false",
         "architectures/x86": "false",
@@ -50,11 +53,12 @@ else:
 
 project = (ROOT / "project.godot").read_text()
 for setting in ("window/handheld/orientation=0", 'renderer/rendering_method="gl_compatibility"',
-                'renderer/rendering_method.mobile="gl_compatibility"'):
+                'renderer/rendering_method.mobile="gl_compatibility"',
+                "textures/vram_compression/import_etc2_astc=true"):
     if setting not in project:
         errors.append(f"missing project setting: {setting}")
 
 if errors:
     print("\n".join(errors))
     sys.exit(1)
-print("Android configuration PASS: package, landscape, arm64, SDK 24/36, offline permissions, WAVs, empty credentials")
+print("Android configuration PASS: package, landscape, arm64, Godot 4.8 SDK defaults 24/36, ETC2/ASTC, offline permissions, WAVs, empty credentials")
